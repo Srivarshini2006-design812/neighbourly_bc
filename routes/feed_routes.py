@@ -9,10 +9,11 @@ router = APIRouter()
 async def get_feed(
     filter: str = Query(default="all"),
     radius: float = Query(default=15),
+    search_query: str = Query(default=None),
     db=Depends(get_db),
     current_user_id: str = Depends(get_current_user)
 ):
-    return await FeedController.get_feed(filter, radius, current_user_id, db)
+    return await FeedController.get_feed(filter, radius, search_query, current_user_id, db)
 
 @router.get("/active-post")
 async def get_active_post(
@@ -20,6 +21,13 @@ async def get_active_post(
     current_user_id: str = Depends(get_current_user)
 ):
     return await FeedController.get_active_post(current_user_id, db)
+
+@router.get("/stats")
+async def get_feed_stats(
+    db=Depends(get_db),
+    current_user_id: str = Depends(get_current_user)
+):
+    return await FeedController.get_feed_stats(current_user_id, db)
 
 @router.patch("/location")
 async def update_location(

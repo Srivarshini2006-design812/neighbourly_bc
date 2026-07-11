@@ -22,7 +22,7 @@ class FeedService:
         }
 
     @staticmethod
-    async def get_feed(filter, radius_km, current_user_id, db):
+    async def get_feed(filter, radius_km, search_query, current_user_id, db):
 
         # Get current user
         user = execute_query(
@@ -57,6 +57,21 @@ class FeedService:
         elif user["district"]:
             base_conditions += " AND p.district = %s"
             base_params.append(user["district"])
+
+        # Search Query filter
+        if search_query and search_query.strip():
+            search_term = f"%{search_query.strip().lower()}%"
+            base_conditions += """
+                AND (
+                    LOWER(p.title) LIKE %s 
+                    OR LOWER(p.description) LIKE %s 
+                    OR LOWER(p.task_type) LIKE %s
+                    OR LOWER(p.post_category) LIKE %s
+                    OR LOWER(p.area_name) LIKE %s
+                    OR LOWER(u.name) LIKE %s
+                )
+            """
+            base_params += [search_term, search_term, search_term, search_term, search_term, search_term]
 
         # Filter specific conditions
         filter_conditions = ""
@@ -362,3 +377,45 @@ class FeedService:
             (body.get("latitude"), body.get("longitude"), datetime.utcnow(), current_user_id)
         )
         return {"status": "location updated"}
+
+    @staticmethod
+    async def get_feed_stats(current_user_id, db):
+        # 1. Active Posts (Current user's open posts)
+        active_posts = execute_query(
+            db,
+            "SELECT COUNT(*) as count FROM posts WHERE poster_id = %s AND status = 'open'",
+            (current_user_id,),
+            fetch="one"
+        )
+        
+        # 2. Applications (Applications made by the current user)
+        applications = execute_query(
+            db,
+            "SELECT COUNT(*) as count FROM applications WHERE worker_id = %s",
+            (current_user_id,),
+            fetch="one"
+        )
+        
+        # 3. Nearby Jobs (Open posts by other users)
+        # Note: To keep it simple, we just count all open posts from others, or we could add radius filtering later.
+        nearby_jobs = execute_query(
+            db,
+            "SELECT COUNT(*) as count FROM posts WHERE poster_id != %s AND status = 'open'",
+            (current_user_id,),
+            fetch="one"
+        )
+        
+        # 4. Completed Jobs (User's posts that are completed or filled)
+        completed_jobs = execute_query(
+            db,
+            "SELECT COUNT(*) as count FROM posts WHERE poster_id = %s AND status IN ('completed', 'filled')",
+            (current_user_id,),
+            fetch="one"
+        )
+
+        return {
+            "active_posts": active_posts["count"] if active_posts else 0,
+            "applications": applications["count"] if applications else 0,
+            "nearby_jobs": nearby_jobs["count"] if nearby_jobs else 0,
+            "completed_jobs": completed_jobs["count"] if completed_jobs else 0
+        }

@@ -12,6 +12,7 @@ from routes.location_routes import router as location_router
 from routes.rag_routes import router as rag_router
 from routes.application_routes import router as application_router
 from routes.user_routes import router as user_router
+from routes.chat_routes import router as chat_router
 
 load_dotenv()
 
@@ -27,6 +28,7 @@ app.add_middleware(
 )
 
 os.makedirs("static/post_images", exist_ok=True)
+os.makedirs("static/agreements", exist_ok=True)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 app.include_router(rag_router, prefix="/api/rag")
@@ -36,6 +38,7 @@ app.include_router(post_router, prefix="/api/posts")
 app.include_router(location_router, prefix="/api/location")
 app.include_router(application_router, prefix="/api/applications")
 app.include_router(user_router, prefix="/api/users")
+app.include_router(chat_router, prefix="/api/chats")
 
 scheduler = AsyncIOScheduler()
 
